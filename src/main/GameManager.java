@@ -165,21 +165,41 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
         player = new Player(playerX, playerY, playerWidth, playerHeight, imagePlayer, speedPlayer, hpPlayer);
     }
 
-    public void spawnMiniBossConfig() {
+    public void spawnBoss(int hp, double speedScale, double sizeScale) {
         bossAppeared = true;
-        bossX = ((double) WIDTH / 2) - ((double) (bossWidth / 1.5) / 2);
-        bossY = - (bossHeight / 1.5);
-        boss = new Boss(bossX, bossY, (int)(bossWidth / 1.5), (int)(bossHeight / 1.5), speedBoss * 1.2, imageBoss, 40);
+        int w = (int)(bossWidth * sizeScale);
+        int h = (int)(bossHeight * sizeScale);
+        bossX = ((double) WIDTH / 2) - ((double) w / 2);
+        bossY = - h;
+        boss = new Boss(bossX, bossY, w, h, speedBoss * speedScale, imageBoss, hp);
+    }
+
+    public void spawnMiniBossConfig() {
+        spawnBoss(40, 1.2, 1.0 / 1.5);
     }
 
     public void spawnUltimateBossConfig() {
-        bossAppeared = true;
-        bossX = ((double) WIDTH / 2) - ((double) bossWidth / 2);
-        bossY = - bossHeight;
-        boss = new Boss(bossX, bossY, bossWidth, bossHeight, speedBoss, imageBoss, 120);
+        spawnBoss(120, 1.0, 1.0);
     }
 
     public void startGame() {
+        // Dọn dẹp sạch sẽ các danh sách thực thể cũ tránh bị thừa kế
+        enemys.clear();
+        playerBullets.clear();
+        enemyBullets.clear();
+        bossBullets.clear();
+
+        bossAppeared = false;
+        boss = null;
+
+        // Reset toàn bộ bộ đếm thời gian
+        bulletTimerPlayer = 0;
+        timerEnemy = 0;
+        bulletTimerEnemy = 0;
+        bulletTimerboss = 0;
+        mBTimerBoss = 0;
+        flashTimer = 0;
+
         // Áp dụng thông số theo độ khó
         int maxHp = 5;
         double speedP = 500;
@@ -215,31 +235,10 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
         checkWin = false;
         gameOver = false;
         gameState = GameState.PLAYING;
+        sound.SoundManager.playBackgroundMusic("assets/sounds/SoundBackground.wav");
     }
 
     public void resetGame() {
-        checkWin = false;
-        gameOver = false;
-        score = 0;
-
-        // Reset lists
-        enemys.clear();
-        playerBullets.clear();
-        enemyBullets.clear();
-        bossBullets.clear();
-
-        bossAppeared = false;
-        boss = null;
-
-        // Reset Timers
-        bulletTimerPlayer = 0;
-        timerEnemy = 0;
-        bulletTimerEnemy = 0;
-        bulletTimerboss = 0;
-        mBTimerBoss = 0;
-        flashTimer = 0;
-
-        // Bắt đầu lại
         startGame();
     }
 
@@ -491,6 +490,47 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
         g2.setColor(new Color(0, 255, 255));
         g2.drawString(waveText, WIDTH / 2 - fmWave.stringWidth(waveText) / 2, 40);
 
+        // --- BOSS HP BAR (Top Center, below Wave Display) ---
+        if (bossAppeared && boss != null) {
+            int bossHp = boss.getHp();
+            int maxBossHp = boss.getMaxHp();
+            if (bossHp < 0) bossHp = 0;
+            if (bossHp > maxBossHp) bossHp = maxBossHp;
+            double bossHpPercent = (double) bossHp / maxBossHp;
+
+            int barWidth = 360;
+            int barHeight = 12;
+            int barX = WIDTH / 2 - barWidth / 2;
+            int barY = 68;
+
+            // Container
+            g2.setColor(new Color(15, 25, 45, 180));
+            g2.fillRoundRect(barX - 10, barY - 18, barWidth + 20, barHeight + 26, 8, 8);
+            g2.setColor(new Color(255, 0, 100, 60));
+            g2.setStroke(new BasicStroke(1.0f));
+            g2.drawRoundRect(barX - 10, barY - 18, barWidth + 20, barHeight + 26, 8, 8);
+
+            // HP text
+            g2.setFont(new Font("Outfit", Font.BOLD, 11));
+            g2.setColor(new Color(255, 100, 150));
+            String bossHpStr = "BOSS HP: " + bossHp + " / " + maxBossHp;
+            FontMetrics fmBoss = g2.getFontMetrics();
+            g2.drawString(bossHpStr, WIDTH / 2 - fmBoss.stringWidth(bossHpStr) / 2, barY - 5);
+
+            // Bar background
+            g2.setColor(new Color(40, 30, 35));
+            g2.fillRoundRect(barX, barY, barWidth, barHeight, 6, 6);
+
+            // Bar fill (glowing pink-red gradient shine)
+            if (bossHpPercent > 0) {
+                g2.setColor(new Color(255, 0, 100));
+                g2.fillRoundRect(barX, barY, (int)(barWidth * bossHpPercent), barHeight, 6, 6);
+
+                g2.setColor(new Color(255, 150, 180, 180));
+                g2.fillRect(barX, barY + 2, (int)(barWidth * bossHpPercent), 2);
+            }
+        }
+
         // --- PAUSE ICON BUTTON (Top Right) ---
         boolean pauseHover = pauseIconBtn.contains(mouseX, mouseY);
         g2.setColor(new Color(15, 25, 45, 200));
@@ -660,6 +700,16 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
         }
     }
 
+    public void triggerGameOver(boolean win) {
+        checkWin = win;
+        gameState = GameState.GAME_OVER;
+        gameOver = true;
+        sound.SoundManager.stopBackgroundMusic();
+        if (!win) {
+            sound.SoundManager.playSoundEffect("assets/sounds/gameOver.wav");
+        }
+    }
+
     public void checkCollisions() {
         // Đạn player trúng địch thường
         Iterator<Bullet> bulletPlayer = playerBullets.iterator();
@@ -675,6 +725,7 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                     if (e.isDead()) {
                         enemyIterator.remove();
                         score += 10;
+                        sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
                     }
                     break;
                 }
@@ -689,9 +740,9 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                 player.takeDamage(damageEnemy * 2);
                 enemyIterator.remove();
                 score += 20;
+                sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
                 if (player.isDead()) {
-                    gameState = GameState.GAME_OVER;
-                    gameOver = true;
+                    triggerGameOver(false);
                     return;
                 }
             }
@@ -705,8 +756,8 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                 player.takeDamage(eb.getDamage());
                 bulletEIterator.remove();
                 if (player.isDead()) {
-                    gameState = GameState.GAME_OVER;
-                    gameOver = true;
+                    sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
+                    triggerGameOver(false);
                     return;
                 }
             }
@@ -722,14 +773,18 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                     boss.takeDamage(pb.getDamage());
                     bulletP.remove();
                     if (boss.isDead()) {
+                        sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
                         if (waveManager.getCurrentWave() == 3) {
                             boss = null;
                             bossAppeared = false;
-                            score += 100;
-                        } else if (waveManager.getCurrentWave() >= 5) {
-                            checkWin = true;
-                            gameState = GameState.GAME_OVER;
-                            score += 500;
+                            score += 150;
+                        } else if (waveManager.getCurrentWave() == 6) {
+                            boss = null;
+                            bossAppeared = false;
+                            score += 300;
+                        } else if (waveManager.getCurrentWave() >= 10) {
+                            triggerGameOver(true);
+                            score += 1000;
                         } else {
                             boss = null;
                             bossAppeared = false;
@@ -748,8 +803,8 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                     player.takeDamage(bb.getDamage());
                     bulletB.remove();
                     if (player.isDead()) {
-                        gameState = GameState.GAME_OVER;
-                        gameOver = true;
+                        sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
+                        triggerGameOver(false);
                         return;
                     }
                 }
@@ -758,8 +813,8 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
             // Boss đâm trúng player
             if (boss.getBounds().intersects(player.getBounds())) {
                 player.takeDamage(player.getHp());
-                gameState = GameState.GAME_OVER;
-                gameOver = true;
+                sound.SoundManager.playSoundEffect("assets/sounds/explosion.wav");
+                triggerGameOver(false);
                 return;
             }
         }
@@ -837,6 +892,11 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                 gameState = GameState.PLAYING;
             }
         }
+
+        // Reset game bằng phím R khi Game Over
+        if (gameState == GameState.GAME_OVER && e.getKeyCode() == KeyEvent.VK_R) {
+            resetGame();
+        }
     }
 
     @Override
@@ -852,6 +912,10 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
     // --- MOUSE LISTENERS ---
     @Override
     public void mousePressed(MouseEvent e) {
+        if (e.getSource() instanceof Component comp) {
+            comp.requestFocusInWindow();
+        }
+
         int mx = e.getX();
         int my = e.getY();
 
@@ -886,6 +950,7 @@ public class GameManager implements KeyListener, MouseListener, MouseMotionListe
                 resetGame();
             } else if (quitGObtn.contains(mx, my)) {
                 gameState = GameState.MENU;
+                sound.SoundManager.playBackgroundMusic("assets/sounds/SoundBackground.wav");
             }
         } else if (gameState == GameState.PLAYING) {
             if (pauseIconBtn.contains(mx, my)) {

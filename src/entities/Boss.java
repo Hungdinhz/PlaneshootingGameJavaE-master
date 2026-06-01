@@ -8,9 +8,15 @@ import java.awt.*;
 
 public class Boss extends Plane {
     private boolean moveRight;
+    private int maxHp;
 
     public Boss(double x, double y, int width, int height, double speed, Image image, int hp) {
         super(x, y, width, height, speed, image, hp);
+        this.maxHp = hp;
+    }
+
+    public int getMaxHp() {
+        return maxHp;
     }
 
     private void move(double dx, double dy) {

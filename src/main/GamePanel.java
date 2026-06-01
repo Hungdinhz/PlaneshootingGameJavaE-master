@@ -20,7 +20,7 @@ public class GamePanel extends JPanel implements Runnable{
     }
 
     public void init() {
-        //SoundManager.playBackgroundMusic("assets/sounds/SoundBackground.wav");
+        SoundManager.playBackgroundMusic("assets/sounds/SoundBackground.wav");
         gm.createObject();
 
         // Man hinh
@@ -31,6 +31,9 @@ public class GamePanel extends JPanel implements Runnable{
         frame.setVisible(true);
 
         frame.addKeyListener(gm);
+        this.addKeyListener(gm);
+        this.setFocusable(true);
+        this.requestFocusInWindow();
         this.addMouseListener(gm);
         this.addMouseMotionListener(gm);
         frame.setFocusable(true);
